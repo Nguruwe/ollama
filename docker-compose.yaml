@@ -1,13 +1,10 @@
-#docker run -d -v ollama:/root/.ollama -p 11434:11434 --name ollama ollama/ollama
-# docker exec -it ollama ollama run phi3.5
-# Pull model from console: docker exec -it ollama-ollama-1 ollama pull qwen:1.8b
+#После docker compose up -d подтяните модель вручную:
+#docker exec -it <ollama-контейнер> ollama pull hf.co/lmstudio-community/LFM2-24B-A2B-GGUF:Q4_K_M
 
 services:
   webui:
-#    image: ghcr.io/open-webui/open-webui:git-09a81eb
-    image: ghcr.io/open-webui/open-webui
-    expose:
-      - 8080/tcp
+#    image: ghcr.io/open-webui/open-webui:main   # лучше зафиксировать тег
+    image: ghcr.io/open-webui/open-webui:v0.14.0
     ports:
       - "8080:8080"
     environment:
@@ -20,14 +17,24 @@ services:
 
   ollama:
     image: ollama/ollama
-    expose:
-      - 11434/tcp
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - video
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+      - OLLAMA_KEEP_ALIVE=30m
+      - OLLAMA_MAX_LOADED_MODELS=1
+      - OLLAMA_NUM_PARALLEL=1
+      # OLLAMA_VULKAN=1 не обязателен, но можно оставить
     ports:
       - "11434:11434"
     healthcheck:
-      test: ollama --version || exit 1
-    entrypoint: /usr/local/sbin/entrypoint.sh
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
     volumes:
       - ./data:/root/.ollama
-      - ./entrypoint.sh:/usr/local/sbin/entrypoint.sh
     restart: always
